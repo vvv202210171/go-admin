@@ -111,6 +111,7 @@ func TinodeSignupReport(c context.Context, now time.Time) (daily []TinodeSignupP
 	return fillDailySignups(dayStart, dailyCounts), fillMonthlySignups(monthStart, monthlyCounts), nil
 }
 
+// 统计新增注册人数
 func countTinodeSignups(c context.Context, start, end time.Time, layout string) (map[string]int64, error) {
 	var rows []tinodeSignupCount
 	bucket := "DATE_FORMAT(createdat, '" + layout + "')"
