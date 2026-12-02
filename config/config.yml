@@ -161,7 +161,7 @@ gormv2: # 只针对 gorm  操作数据库有效
   mysql:
     isinitglobalgormmysql: 1      # 随项目启动初始化一个全局变量 gorm.Db（1=开启、0=关闭）
     slowthreshold: 30            # 慢 SQL 阈值(sql执行时间超过此时间单位（秒），就会触发系统日志记录)
-    timezone: "Local"            # 时区配置，例如: Local, Asia/Shanghai, UTC 等
+    timezone: "Local"            # 跟服务器本地时区走，不写死某一个地区
     write:
       host: "127.0.0.1"
       database: "go-admin"

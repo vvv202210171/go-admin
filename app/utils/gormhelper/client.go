@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go-admin/app/global/app"
 	"go-admin/app/global/myerrors"
+	"net/url"
 	"strings"
 	"time"
 
@@ -179,6 +180,10 @@ func getDsn(sqlType, readWrite string, dbConf ...ConfigParams) string {
 		// 如果未配置时区，默认使用 Local
 		if TimeZone == "" {
 			TimeZone = "Local"
+		}
+		// America/New_York 里的斜杠必须转义，否则 DSN 会被截断。
+		if strings.Contains(TimeZone, "/") {
+			TimeZone = url.QueryEscape(TimeZone)
 		}
 		return fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=%s&parseTime=true&loc=%s", User, Pass, Host, Port, DataBase, Charset, TimeZone)
 	case "sqlserver", "mssql":
