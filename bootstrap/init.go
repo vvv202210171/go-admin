@@ -6,6 +6,7 @@ import (
 	"go-admin/app/controllers/tinode"
 	"go-admin/app/global/app"
 	"go-admin/app/global/consts"
+	"go-admin/app/models"
 	"go-admin/app/scheduler"
 	"go-admin/app/service"
 	"go-admin/app/utils/cachehelper"
@@ -47,6 +48,9 @@ func init() {
 
 	// 初始化系统配置（自动建表播种 sys_config 并加载缓存，须在数据库就绪后、业务消费前）
 	initSysConfig()
+	if err := models.EnsureMerchants(context.Background()); err != nil {
+		log.Fatal("初始化商户设置失败: " + err.Error())
+	}
 
 	// 初始化超管账号（按 server.initadmin 配置，全新部署时自动创建）
 	initAdmin()

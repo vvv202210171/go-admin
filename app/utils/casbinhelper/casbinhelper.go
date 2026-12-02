@@ -221,15 +221,25 @@ func (s *CasbinHelper) CasbinMiddleware() gin.HandlerFunc {
 			return
 		}
 
+		// 商户设置不走角色菜单，也不随免检账号放行，只允许 admin 和 t001。
+		path := c.Request.URL.Path
+		method := c.Request.Method
+		if common.IsMerchantAPI(path) {
+			claims := common.GetClaims(c)
+			if claims == nil || !common.IsMerchantAdmin(claims.Username) {
+				app.Response.Fail(c, "无权访问商户设置", http.StatusForbidden)
+				c.Abort()
+				return
+			}
+			c.Next()
+			return
+		}
+
 		// 检查是否需要跳过权限检查（notcheckuser 或 initadmin 超管初始化用户）
 		if common.IsSkipAuthUser(userID) {
 			c.Next()
 			return
 		}
-
-		// 获取请求路径和方法
-		path := c.Request.URL.Path
-		method := c.Request.Method
 
 		// 自服务接口免 casbin 鉴权（个人中心相关，均强制只操作当前登录用户本人数据）：
 		// 登录即可用，不依赖角色菜单授权，避免角色漏配隐藏菜单导致个人中心不可用

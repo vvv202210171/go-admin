@@ -29,6 +29,7 @@ var sysParamControllers = controllers.NewSysParamController()               // �
 var areaControllers = controllers.NewAreaController()                       // 地区管理控制器
 var tinodeUserControllers = tinode.NewTinodeUserController()                // tinode用户管理控制器
 var tinodeMessageControllers = tinode.NewTinodeMessageController()          // tinode消息管理控制器
+var merchantControllers = controllers.NewMerchantController()               // 商户设置
 // InitRoutes 初始化路由
 func InitRoutes(engine *gin.Engine) {
 	// 注册全局中间件、静态资源与调试路由（详见 globalmiddleware.go）
@@ -51,6 +52,14 @@ func InitRoutes(engine *gin.Engine) {
 		protected.Use(middleware.DemoAccountMiddleware()) // 添加演示账号中间件
 		protected.Use(middleware.CasbinMiddleware())
 		{
+			merchant := protected.Group("/merchant")
+			{
+				merchant.GET("/list", merchantControllers.List)
+				merchant.POST("/add", merchantControllers.Add)
+				merchant.PUT("/edit", merchantControllers.Edit)
+				merchant.POST("/bindGoogle", merchantControllers.BindGoogle)
+			}
+
 			//tinode用户管理路由组
 			tinodeUser := protected.Group("/tinodeUser")
 			{

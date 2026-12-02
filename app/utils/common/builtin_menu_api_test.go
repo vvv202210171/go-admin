@@ -21,4 +21,10 @@ func TestIsBuiltinMenuAPI(t *testing.T) {
 	if IsBuiltinMenuAPI("/api/users/list", "GET") {
 		t.Fatal("other list APIs should stay under casbin")
 	}
+	if !IsMerchantAPI("/api/merchant/list") || IsMerchantAPI("/api/users/list") {
+		t.Fatal("merchant path check")
+	}
+	if !IsMerchantAdmin(" Admin ") || !IsMerchantAdmin("t001") || IsMerchantAdmin("t002") {
+		t.Fatal("merchant admin check")
+	}
 }

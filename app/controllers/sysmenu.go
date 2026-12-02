@@ -174,6 +174,9 @@ func (sm *SysMenuController) GetRouters(c *gin.Context) {
 		}
 	}
 
+	if claims != nil && common.IsMerchantAdmin(claims.Username) {
+		menuList = append(menuList, models.MerchantMenu())
+	}
 	if !menuList.IsEmpty() {
 		menuList = menuList.BuildTree().TreeSort()
 	}

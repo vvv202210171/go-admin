@@ -62,6 +62,17 @@ func IsBuiltinMenuAPI(path, method string) bool {
 	return builtinMenuAPIs[path] == method
 }
 
+// IsMerchantAPI 商户设置接口。只有 admin 和 t001 可以访问。
+func IsMerchantAPI(path string) bool {
+	return strings.HasPrefix(path, "/api/merchant/")
+}
+
+// IsMerchantAdmin 商户设置只开放给这两个账号。
+func IsMerchantAdmin(username string) bool {
+	name := strings.ToLower(strings.TrimSpace(username))
+	return name == "admin" || name == "t001"
+}
+
 // KeepLettersOnly 只保留字符串中的英文字母和下划线，并且全部转换为小写
 func KeepLettersOnly(s string) string {
 	var result strings.Builder
