@@ -2,6 +2,7 @@ package tinode
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"go-admin/app/controllers"
@@ -30,6 +31,10 @@ func (c *TinodeUserController) List(ctx *gin.Context) {
 	total, err := userList.GetTotal(ctx, param.Handle())
 	if err != nil {
 		c.FailAndAbort(ctx, err.Error(), err)
+	}
+	// 默认最新注册的在前。前端传了 order 时沿用请求里的排序。
+	if strings.TrimSpace(param.Order) == "" {
+		param.Order = "createdat desc"
 	}
 	err = userList.Find(ctx, param.Paginate(), param.Handle())
 	if err != nil {
