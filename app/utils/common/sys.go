@@ -37,11 +37,14 @@ func IsSkipAuthUser(userID uint) bool {
 // （如个人中心的查看/修改个人信息、改密码、传头像，不接受外部用户ID参数），无越权面。
 // 个人中心属于全员基础功能，任何已登录用户都应可用，不依赖角色菜单授权（前端右上角入口为硬编码跳转，
 // 若按角色挂菜单鉴权，角色漏配隐藏菜单时页面即不可用）。
+// getRouters 同样是登录后拉自己菜单的入口，控制器里已经按角色过滤菜单；
+// 若再要求角色单独勾选这个接口，新建角色会在进首页时被 casbin 直接拒绝。
 var selfServiceAPIs = map[string]string{
 	"/api/users/profile":         http.MethodGet,
 	"/api/users/updateAccount":   http.MethodPut,
 	"/api/users/updateBasicInfo": http.MethodPut,
 	"/api/users/uploadAvatar":    http.MethodPost,
+	"/api/sysMenu/getRouters":    http.MethodGet,
 }
 
 // IsSelfServiceAPI 判断请求是否为自服务接口（路径与方法均精确匹配才算命中）

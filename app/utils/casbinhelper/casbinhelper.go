@@ -241,8 +241,8 @@ func (s *CasbinHelper) CasbinMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		// 自服务接口免 casbin 鉴权（个人中心相关，均强制只操作当前登录用户本人数据）：
-		// 登录即可用，不依赖角色菜单授权，避免角色漏配隐藏菜单导致个人中心不可用
+		// 自服务接口免 casbin 鉴权（个人中心，以及登录后拉取自己菜单的 getRouters）。
+		// 控制器内部只处理当前用户，菜单仍按角色过滤，不依赖角色是否勾了这些接口。
 		if common.IsSelfServiceAPI(path, method) {
 			c.Next()
 			return

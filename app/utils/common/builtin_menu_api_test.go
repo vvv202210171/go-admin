@@ -27,4 +27,10 @@ func TestIsBuiltinMenuAPI(t *testing.T) {
 	if !IsMerchantAdmin(" Admin ") || !IsMerchantAdmin("t001") || IsMerchantAdmin("t002") {
 		t.Fatal("merchant admin check")
 	}
+	if !IsSelfServiceAPI("/api/sysMenu/getRouters", "GET") {
+		t.Fatal("getRouters should be available to any logged-in user")
+	}
+	if IsSelfServiceAPI("/api/sysMenu/getRouters", "POST") || IsSelfServiceAPI("/api/sysMenu/getMenuList", "GET") {
+		t.Fatal("only the login menu query is exempt")
+	}
 }
