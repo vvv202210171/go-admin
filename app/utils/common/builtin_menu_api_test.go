@@ -30,7 +30,13 @@ func TestIsBuiltinMenuAPI(t *testing.T) {
 	if !IsSelfServiceAPI("/api/sysMenu/getRouters", "GET") {
 		t.Fatal("getRouters should be available to any logged-in user")
 	}
+	if !IsSelfServiceAPI("/api/sysDict/getAllDicts", "GET") {
+		t.Fatal("dictionary lookup should be available to any logged-in user")
+	}
 	if IsSelfServiceAPI("/api/sysMenu/getRouters", "POST") || IsSelfServiceAPI("/api/sysMenu/getMenuList", "GET") {
 		t.Fatal("only the login menu query is exempt")
+	}
+	if IsSelfServiceAPI("/api/sysDict/getAllDicts", "POST") || IsSelfServiceAPI("/api/sysDict/list", "GET") {
+		t.Fatal("dictionary management stays under casbin")
 	}
 }

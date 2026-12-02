@@ -39,12 +39,14 @@ func IsSkipAuthUser(userID uint) bool {
 // 若按角色挂菜单鉴权，角色漏配隐藏菜单时页面即不可用）。
 // getRouters 同样是登录后拉自己菜单的入口，控制器里已经按角色过滤菜单；
 // 若再要求角色单独勾选这个接口，新建角色会在进首页时被 casbin 直接拒绝。
+// getAllDicts 是登录后加载的只读字典，页面下拉和状态文案都靠它，字典的增删改仍走角色授权。
 var selfServiceAPIs = map[string]string{
 	"/api/users/profile":         http.MethodGet,
 	"/api/users/updateAccount":   http.MethodPut,
 	"/api/users/updateBasicInfo": http.MethodPut,
 	"/api/users/uploadAvatar":    http.MethodPost,
 	"/api/sysMenu/getRouters":    http.MethodGet,
+	"/api/sysDict/getAllDicts":   http.MethodGet,
 }
 
 // IsSelfServiceAPI 判断请求是否为自服务接口（路径与方法均精确匹配才算命中）
