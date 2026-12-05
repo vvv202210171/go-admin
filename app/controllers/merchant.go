@@ -41,12 +41,13 @@ func (m MerchantController) List(c *gin.Context) {
 }
 
 type merchantSaveRequest struct {
-	ID          uint   `json:"id"`
-	MC          string `json:"mc"`
-	BaseURL     string `json:"baseUrl"`
-	Key         string `json:"key"`
-	GoogleTitle string `json:"googleTitle"`
-	Remark      string `json:"remark"`
+	ID          uint    `json:"id"`
+	MC          string  `json:"mc"`
+	Title       *string `json:"title"`
+	BaseURL     string  `json:"baseUrl"`
+	Key         string  `json:"key"`
+	GoogleTitle string  `json:"googleTitle"`
+	Remark      string  `json:"remark"`
 }
 
 func (m MerchantController) Add(c *gin.Context) {
@@ -58,7 +59,7 @@ func (m MerchantController) Add(c *gin.Context) {
 		m.FailAndAbort(c, "参数不合法", err)
 		return
 	}
-	row, err := models.CreateMerchant(c, req.MC, req.BaseURL, req.Key, req.Remark)
+	row, err := models.CreateMerchant(c, req.MC, req.BaseURL, req.Key, req.Remark, req.Title)
 	if err != nil {
 		m.FailAndAbort(c, err.Error(), err)
 		return
@@ -75,7 +76,7 @@ func (m MerchantController) Edit(c *gin.Context) {
 		m.FailAndAbort(c, "参数不合法", err)
 		return
 	}
-	row, err := models.UpdateMerchant(c, req.ID, req.MC, req.BaseURL, req.Key, req.GoogleTitle, req.Remark)
+	row, err := models.UpdateMerchant(c, req.ID, req.MC, req.BaseURL, req.Key, req.GoogleTitle, req.Remark, req.Title)
 	if err != nil {
 		m.FailAndAbort(c, err.Error(), err)
 		return

@@ -7,13 +7,16 @@ import (
 	"crypto/sha1"
 	"encoding/base32"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"go-admin/app/global/app"
 
+	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 )
 
@@ -22,6 +25,7 @@ import (
 type Merchant struct {
 	ID           uint      `gorm:"primarykey" json:"id"`
 	MC           string    `gorm:"column:mc;size:64;uniqueIndex;not null;comment:商户号" json:"mc"`
+	Title        string    `gorm:"column:title;size:128;not null;default:'';comment:商户标题" json:"title"`
 	BaseURL      string    `gorm:"column:base_url;size:255;not null;default:'';comment:第三方域名" json:"baseUrl"`
 	SecretKey    string    `gorm:"column:secret_key;size:128;not null;default:'';comment:第三方密钥" json:"key"`
 	GoogleTitle  string    `gorm:"column:google_title;size:128;not null;default:'';comment:谷歌验证器标题" json:"googleTitle"`
@@ -40,6 +44,7 @@ func (Merchant) TableName() string {
 const merchantTableSQL = `CREATE TABLE IF NOT EXISTS sys_merchant (
   id bigint unsigned NOT NULL AUTO_INCREMENT,
   mc varchar(64) NOT NULL,
+  title varchar(128) NOT NULL DEFAULT '',
   base_url varchar(255) NOT NULL DEFAULT '',
   secret_key varchar(128) NOT NULL DEFAULT '',
   google_title varchar(128) NOT NULL DEFAULT '',
@@ -56,7 +61,20 @@ func EnsureMerchants(c context.Context) error {
 	if app.DB() == nil {
 		return fmt.Errorf("数据库未就绪")
 	}
-	if err := app.DB().WithContext(c).Exec(merchantTableSQL).Error; err != nil {
+	db := app.DB().WithContext(c)
+	if err := db.Exec(merchantTableSQL).Error; err != nil {
+		return err
+	}
+	if !db.Migrator().HasColumn(&Merchant{}, "Title") {
+		if err := db.Migrator().AddColumn(&Merchant{}, "Title"); err != nil {
+			var mysqlErr *mysql.MySQLError
+			// 聊天服务也会升级商户表，允许它先添加这一列。
+			if !errors.As(err, &mysqlErr) || mysqlErr.Number != 1060 {
+				return err
+			}
+		}
+	}
+	if err := db.Exec("UPDATE sys_merchant SET title = mc WHERE title IS NULL OR title = ''").Error; err != nil {
 		return err
 	}
 	return migrateMerchantConfig(c)
@@ -106,6 +124,7 @@ func migrateMerchantConfig(c context.Context) error {
 		}
 		row := Merchant{
 			MC:          mc,
+			Title:       mc,
 			BaseURL:     item.base,
 			SecretKey:   item.key,
 			GoogleTitle: "XChat@" + mc,
@@ -194,10 +213,25 @@ func GetMerchant(c context.Context, id uint) (*Merchant, error) {
 	return &row, nil
 }
 
-func CreateMerchant(c context.Context, mc, base, key, remark string) (*Merchant, error) {
+func merchantTitle(mc string, input *string) (string, error) {
+	if input == nil || strings.TrimSpace(*input) == "" {
+		return mc, nil
+	}
+	title := strings.TrimSpace(*input)
+	if utf8.RuneCountInString(title) > 128 {
+		return "", fmt.Errorf("商户标题不能超过128个字符")
+	}
+	return title, nil
+}
+
+func CreateMerchant(c context.Context, mc, base, key, remark string, title *string) (*Merchant, error) {
 	name, ok := NormalizeMerchantMC(mc)
 	if !ok {
 		return nil, fmt.Errorf("商户号不合法")
+	}
+	displayTitle, err := merchantTitle(name, title)
+	if err != nil {
+		return nil, err
 	}
 	if err := EnsureMerchants(c); err != nil {
 		return nil, err
@@ -211,6 +245,7 @@ func CreateMerchant(c context.Context, mc, base, key, remark string) (*Merchant,
 	}
 	row := Merchant{
 		MC:          name,
+		Title:       displayTitle,
 		BaseURL:     strings.TrimRight(strings.TrimSpace(base), "/"),
 		SecretKey:   strings.TrimSpace(key),
 		GoogleTitle: "XChat@" + name,
@@ -223,7 +258,7 @@ func CreateMerchant(c context.Context, mc, base, key, remark string) (*Merchant,
 	return &row, nil
 }
 
-func UpdateMerchant(c context.Context, id uint, mc, base, key, title, remark string) (*Merchant, error) {
+func UpdateMerchant(c context.Context, id uint, mc, base, key, googleTitle, remark string, title *string) (*Merchant, error) {
 	name, ok := NormalizeMerchantMC(mc)
 	if !ok {
 		return nil, fmt.Errorf("商户号不合法")
@@ -242,16 +277,25 @@ func UpdateMerchant(c context.Context, id uint, mc, base, key, title, remark str
 	if count > 0 {
 		return nil, fmt.Errorf("商户号已存在")
 	}
-	title = strings.TrimSpace(title)
-	if title == "" {
-		title = "XChat@" + name
+	googleTitle = strings.TrimSpace(googleTitle)
+	if googleTitle == "" {
+		googleTitle = "XChat@" + name
 	}
-	row.MC = name
-	row.BaseURL = strings.TrimRight(strings.TrimSpace(base), "/")
-	row.SecretKey = strings.TrimSpace(key)
-	row.GoogleTitle = title
-	row.Remark = strings.TrimSpace(remark)
-	if err = app.DB().WithContext(c).Save(row).Error; err != nil {
+	updates := map[string]any{
+		"mc":           name,
+		"base_url":     strings.TrimRight(strings.TrimSpace(base), "/"),
+		"secret_key":   strings.TrimSpace(key),
+		"google_title": googleTitle,
+		"remark":       strings.TrimSpace(remark),
+	}
+	if title != nil {
+		displayTitle, err := merchantTitle(name, title)
+		if err != nil {
+			return nil, err
+		}
+		updates["title"] = displayTitle
+	}
+	if err = app.DB().WithContext(c).Model(row).Updates(updates).Error; err != nil {
 		return nil, err
 	}
 	row.fillBound()
@@ -276,9 +320,10 @@ func BindMerchantGoogle(c context.Context, id uint, title string) (secret, otpau
 	if title == "" {
 		title = "XChat@" + row.MC
 	}
-	row.GoogleSecret = secret
-	row.GoogleTitle = title
-	if err = app.DB().WithContext(c).Save(row).Error; err != nil {
+	if err = app.DB().WithContext(c).Model(row).Updates(map[string]any{
+		"google_secret": secret,
+		"google_title":  title,
+	}).Error; err != nil {
 		return "", "", nil, err
 	}
 	row.fillBound()
