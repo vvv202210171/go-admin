@@ -18,8 +18,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// Merchant 商户的第三方接口和谷歌验证器。
-// 域名、密钥原先记在 sys_config，启动时迁到这张表。
+// Merchant 保存商户标题、第三方接口与谷歌验证器配置。
+// 修改时间：2026-12-11 14:46 +08:00
 type Merchant struct {
 	ID           uint      `gorm:"primarykey" json:"id"`
 	MC           string    `gorm:"column:mc;size:64;uniqueIndex;not null;comment:商户号" json:"mc"`
@@ -54,7 +54,8 @@ const merchantTableSQL = `CREATE TABLE IF NOT EXISTS sys_merchant (
   UNIQUE KEY uk_sys_merchant_mc (mc)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
 
-// EnsureMerchants 建表，并把 sys_config 里的第三方域名和密钥迁进来。已有商户不覆盖。
+// EnsureMerchants 保证商户表结构完整，并为已有商户回填空标题。
+// 修改时间：2026-12-11 14:46 +08:00
 func EnsureMerchants(c context.Context) error {
 	if app.DB() == nil {
 		return fmt.Errorf("数据库未就绪")
@@ -72,66 +73,7 @@ func EnsureMerchants(c context.Context) error {
 			}
 		}
 	}
-	if err := db.Exec("UPDATE sys_merchant SET title = mc WHERE title IS NULL OR title = ''").Error; err != nil {
-		return err
-	}
-	return migrateMerchantConfig(c)
-}
-
-func migrateMerchantConfig(c context.Context) error {
-	var rows []SysConfig
-	if err := app.DB().WithContext(c).Where("code LIKE ?", "partner.im.%").Find(&rows).Error; err != nil {
-		return err
-	}
-	type endpoint struct{ base, key string }
-	found := map[string]endpoint{}
-	var legacyBase, legacyKey string
-	for _, row := range rows {
-		code, value := strings.TrimSpace(row.Code), strings.TrimSpace(row.Value)
-		switch {
-		case code == "partner.im.base_url":
-			legacyBase = strings.TrimRight(value, "/")
-		case code == "partner.im.key":
-			legacyKey = value
-		case strings.HasPrefix(code, "partner.im.") && strings.HasSuffix(code, ".base_url"):
-			mc := strings.TrimSuffix(strings.TrimPrefix(code, "partner.im."), ".base_url")
-			item := found[mc]
-			item.base = strings.TrimRight(value, "/")
-			found[mc] = item
-		case strings.HasPrefix(code, "partner.im.") && strings.HasSuffix(code, ".key"):
-			mc := strings.TrimSuffix(strings.TrimPrefix(code, "partner.im."), ".key")
-			item := found[mc]
-			item.key = value
-			found[mc] = item
-		}
-	}
-	if _, ok := found["mc365"]; !ok && (legacyBase != "" || legacyKey != "") {
-		found["mc365"] = endpoint{base: legacyBase, key: legacyKey}
-	}
-	for mc, item := range found {
-		mc = strings.ToLower(strings.TrimSpace(mc))
-		if !validMerchantMC(mc) {
-			continue
-		}
-		var count int64
-		if err := app.DB().WithContext(c).Model(&Merchant{}).Where("mc = ?", mc).Count(&count).Error; err != nil {
-			return err
-		}
-		if count > 0 {
-			continue
-		}
-		row := Merchant{
-			MC:          mc,
-			Title:       mc,
-			BaseURL:     item.base,
-			SecretKey:   item.key,
-			GoogleTitle: "XChat@" + mc,
-		}
-		if err := app.DB().WithContext(c).Create(&row).Error; err != nil {
-			return err
-		}
-	}
-	return nil
+	return db.Exec("UPDATE sys_merchant SET title = mc WHERE title IS NULL OR title = ''").Error
 }
 
 func validMerchantMC(mc string) bool {
