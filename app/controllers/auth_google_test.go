@@ -41,7 +41,7 @@ func (googleLoginTestTokens) GenerateTokenWithCache(*app.ClaimsUser) (string, er
 
 // TestGoogleLoginAndBinding 验证后台登录的验证码、登录锁定及管理员解锁流程。
 // 创建时间：2026-12-11 13:42 +08:00
-// 修改时间：2026-12-11 14:32 +08:00
+// 修改时间：2026-12-11 15:05 +08:00
 func TestGoogleLoginAndBinding(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
@@ -127,7 +127,7 @@ func TestGoogleLoginAndBinding(t *testing.T) {
 		} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(result.Body.Bytes(), &setup))
-	require.Equal(t, "XChatManager@t001", setup.Data.Title)
+	require.Equal(t, "t001", setup.Data.Title)
 	uri, err := url.Parse(setup.Data.Otpauth)
 	require.NoError(t, err)
 	code := totphelper.Code(uri.Query().Get("secret"), time.Now())
@@ -157,6 +157,7 @@ func TestGoogleLoginAndBinding(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(result.Body.Bytes(), &qrResponse))
 	require.Len(t, qrResponse.Data, 1)
+	require.Equal(t, "t001", qrResponse.Data[user.ID].Title)
 	require.Equal(t, setup.Data.Otpauth, qrResponse.Data[user.ID].Otpauth)
 	require.NotContains(t, qrResponse.Data, otherTenantUser.ID)
 	require.NotContains(t, qrResponse.Data, deletedUser.ID)

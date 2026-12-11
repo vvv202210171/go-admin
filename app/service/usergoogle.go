@@ -32,12 +32,12 @@ type UserGoogleSetup struct {
 	Otpauth string `json:"otpauth"`
 }
 
-// newUserGoogleSetup 按后台名称和账号用户名生成谷歌验证器标题及绑定链接。
+// newUserGoogleSetup 使用用户名作为账号名，并单独设置验证器发行方。
 // 创建时间：2026-12-11 13:38 +08:00
+// 修改时间：2026-12-11 15:05 +08:00
 func newUserGoogleSetup(username, secret string) UserGoogleSetup {
-	title := userGoogleIssuer + "@" + username
 	query := url.Values{"secret": {secret}, "issuer": {userGoogleIssuer}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}
-	return UserGoogleSetup{Title: title, Otpauth: "otpauth://totp/" + url.PathEscape(title) + "?" + query.Encode()}
+	return UserGoogleSetup{Title: username, Otpauth: "otpauth://totp/" + url.PathEscape(username) + "?" + query.Encode()}
 }
 
 // matchGoogleCode 返回当前或相邻时间窗口内匹配的时间步，验证码保留前导零。

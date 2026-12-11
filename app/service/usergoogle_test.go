@@ -34,15 +34,16 @@ func TestMatchGoogleCode(t *testing.T) {
 	}
 }
 
-// TestUserGoogleSetupTitle 核对验证器中的账号标题和扫码参数。
+// TestUserGoogleSetupTitle 核对验证器账号名使用纯用户名，并保留独立的发行方参数。
 // 创建时间：2026-12-11 13:35 +08:00
+// 修改时间：2026-12-11 15:05 +08:00
 func TestUserGoogleSetupTitle(t *testing.T) {
 	setup := newUserGoogleSetup("t001", testGoogleSecret)
 	uri, err := url.Parse(setup.Otpauth)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if setup.Title != "XChatManager@t001" || uri.Scheme != "otpauth" || uri.Host != "totp" || uri.Path != "/XChatManager@t001" {
+	if setup.Title != "t001" || uri.Scheme != "otpauth" || uri.Host != "totp" || uri.Path != "/t001" {
 		t.Fatalf("unexpected Google Authenticator setup: %+v", setup)
 	}
 	if uri.Query().Get("issuer") != "XChatManager" || uri.Query().Get("secret") != testGoogleSecret {
