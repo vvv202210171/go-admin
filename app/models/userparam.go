@@ -47,11 +47,14 @@ func (r *UpdateRequest) Validate(c *gin.Context) error {
 	return r.Check(c, r)
 }
 
+// LoginRequest 接收账号密码、租户编码和可选的谷歌验证码。
+// 修改时间：2026-12-11 13:39 +08:00
 type LoginRequest struct {
 	Validator
 	Username   string `form:"username" validate:"required" message:"用户名不能为空"`
 	Password   string `form:"password" validate:"required" message:"密码不能为空"`
 	TenantCode string `form:"tenantCode"`
+	GoogleCode string `json:"googleCode" form:"googleCode"`
 }
 
 func (r *LoginRequest) Validate(c *gin.Context) error {

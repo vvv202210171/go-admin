@@ -54,6 +54,7 @@ safe:
 captcha:
   open : false  # 是否开启验证码功能
   length: 4   # 验证码生成时的长度
+  googleopen: false  # 后台谷歌验证码的初始值，运行时以 sys_config 为准
 httpserver:
   port: ":7766"    # 服务端口
   # 是否启用CORS跨域中间件

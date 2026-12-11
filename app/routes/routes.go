@@ -31,6 +31,7 @@ var tinodeUserControllers = tinode.NewTinodeUserController()                // t
 var tinodeMessageControllers = tinode.NewTinodeMessageController()          // tinode消息管理控制器
 var merchantControllers = controllers.NewMerchantController()               // 商户设置
 // InitRoutes 初始化路由
+// 修改时间：2026-12-11 14:31 +08:00
 func InitRoutes(engine *gin.Engine) {
 	// 注册全局中间件、静态资源与调试路由（详见 globalmiddleware.go）
 	setupGlobalMiddleware(engine)
@@ -91,6 +92,9 @@ func InitRoutes(engine *gin.Engine) {
 				users.POST("/add", middleware.PasswordValidatorMiddleware(), userControllers.Add)
 				// 更新用户信息
 				users.PUT("/edit", middleware.PasswordValidatorMiddleware(), userControllers.Update)
+				users.POST("/bindGoogle", userControllers.BindGoogle)
+				users.POST("/googleQRCodes", userControllers.GoogleQRCodes)
+				users.POST("/unlockLogin", userControllers.UnlockLogin)
 				// 删除用户
 				users.DELETE("/delete", userControllers.Delete)
 				// 用户登出

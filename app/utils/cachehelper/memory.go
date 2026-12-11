@@ -6,11 +6,13 @@ import (
 	"errors"
 	"go-admin/app/global/app"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
 // memoryHelper 内存缓存助手实现
+// 补注时间：2026-12-11 14:31 +08:00
 // 使用 map + 最小堆 的组合结构：
 //   - map 提供 O(1) 的键值查找
 //   - 最小堆按过期时间排序，配合定时器实现高效的过期清理
@@ -220,6 +222,24 @@ func (m *memoryHelper) Exists(ctx context.Context, keys ...string) (int64, error
 		}
 	}
 	return count, nil // 返回存在的键数量
+}
+
+// KeysWithPrefix 在内存中读取未过期的匹配键。
+// 创建时间：2026-12-11 14:31 +08:00
+func (m *memoryHelper) KeysWithPrefix(ctx context.Context, prefix string) ([]string, error) {
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	var keys []string
+	now := time.Now()
+	for key, item := range m.data {
+		if strings.HasPrefix(key, prefix) && (item.expiration.IsZero() || item.expiration.After(now)) {
+			keys = append(keys, key)
+		}
+	}
+	return keys, nil
 }
 
 // Expire 设置键的过期时间

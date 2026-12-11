@@ -211,6 +211,7 @@ func (s *CasbinHelper) ReloadPolicy() error {
 }
 
 // CasbinMiddleware Casbin权限中间件
+// 修改时间：2026-12-11 14:31 +08:00
 func (s *CasbinHelper) CasbinMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// 从上下文中获取用户ID
@@ -252,6 +253,13 @@ func (s *CasbinHelper) CasbinMiddleware() gin.HandlerFunc {
 		if common.IsBuiltinMenuAPI(path, method) {
 			c.Next()
 			return
+		}
+		// 验证器管理和登录解锁沿用账号编辑权限，目标账号由服务层按租户限制。
+		if method == http.MethodPost {
+			switch path {
+			case "/api/users/bindGoogle", "/api/users/googleQRCodes", "/api/users/unlockLogin":
+				path, method = "/api/users/edit", http.MethodPut
+			}
 		}
 
 		// 使用带前缀的用户ID进行权限检查

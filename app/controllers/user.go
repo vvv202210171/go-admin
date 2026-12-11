@@ -22,6 +22,7 @@ import (
 )
 
 // UserController 用户控制器
+// 补注时间：2026-12-11 13:40 +08:00
 // @Summary 用户管理API
 // @Description 用户管理相关接口
 // @Tags 用户管理
@@ -142,6 +143,7 @@ func (uc *UserController) GetProfile(c *gin.Context) {
 // @Success 200 {object} map[string]interface{} "成功返回用户列表"
 // @Failure 500 {object} map[string]interface{} "服务器内部错误"
 // @Router /users/list [get]
+// 修改时间：2026-12-11 14:31 +08:00
 // @Security ApiKeyAuth
 func (uc *UserController) List(c *gin.Context) {
 	var req models.UserListRequest
@@ -160,8 +162,12 @@ func (uc *UserController) List(c *gin.Context) {
 	if err != nil {
 		uc.FailAndAbort(c, err.Error(), err)
 	}
+	accounts, err := service.LoadAccountSecurityStatus(c.Request.Context(), userList)
+	if err != nil {
+		uc.FailAndAbort(c, "查询谷歌验证码绑定状态失败", err)
+	}
 	uc.Success(c, gin.H{
-		"list":  userList,
+		"list":  accounts,
 		"total": total,
 	})
 

@@ -2,11 +2,8 @@ package models
 
 import (
 	"context"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha1"
 	"encoding/base32"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"net/url"
@@ -15,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"go-admin/app/global/app"
+	"go-admin/app/utils/totphelper"
 
 	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
@@ -345,19 +343,8 @@ func MerchantMenu() *SysMenu {
 	}
 }
 
-// MerchantTOTP 供测试核对算法。谷歌验证器是 30 秒、6 位。
+// MerchantTOTP 计算商户谷歌验证器的六位验证码，供测试核对算法。
+// 修改时间：2026-12-11 13:38 +08:00
 func MerchantTOTP(secret string, at time.Time) string {
-	raw := strings.ToUpper(strings.TrimSpace(secret))
-	key, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(raw)
-	if err != nil {
-		return ""
-	}
-	var counter [8]byte
-	binary.BigEndian.PutUint64(counter[:], uint64(at.Unix()/30))
-	mac := hmac.New(sha1.New, key)
-	mac.Write(counter[:])
-	sum := mac.Sum(nil)
-	offset := sum[len(sum)-1] & 0x0f
-	bin := binary.BigEndian.Uint32(sum[offset:offset+4]) & 0x7fffffff
-	return fmt.Sprintf("%06d", bin%1000000)
+	return totphelper.Code(secret, at)
 }

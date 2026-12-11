@@ -19,6 +19,7 @@ type CacheItem struct {
 
 // CacheInterf 缓存接口
 // 定义了缓存操作的标准接口，支持Redis和内存缓存的统一抽象
+// 修改时间：2026-12-11 14:31 +08:00
 type CacheInterf interface {
 	// Set 设置键值对，并指定过期时间
 	Set(ctx context.Context, key string, value string, expiration time.Duration) error
@@ -32,6 +33,9 @@ type CacheInterf interface {
 
 	// Exists 检查键是否存在
 	Exists(ctx context.Context, keys ...string) (int64, error)
+	// KeysWithPrefix 查找指定字面前缀下未过期的键。
+	// 创建时间：2026-12-11 14:31 +08:00
+	KeysWithPrefix(ctx context.Context, prefix string) ([]string, error)
 
 	// Expire 设置键的过期时间
 	Expire(ctx context.Context, key string, expiration time.Duration) error

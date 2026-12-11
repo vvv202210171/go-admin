@@ -2,14 +2,17 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"go-admin/app/global/app"
 	"go-admin/app/models"
+	"go-admin/app/service"
 
 	"go-admin/app/utils/captchahelper"
 	"go-admin/app/utils/common"
+	"go-admin/app/utils/loginlockhelper"
 	"go-admin/app/utils/passwordhelper"
 	"go-admin/app/utils/sysconfighelper"
 	"go-admin/app/utils/tenanthelper"
@@ -19,8 +22,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// LoginRequest 登录请求结构
-
+// AuthController 提供后台登录、登出和验证码接口。
+// 补注时间：2026-12-11 13:40 +08:00
 type AuthController struct {
 	Common
 }
@@ -32,11 +35,12 @@ func NewAuthController() *AuthController {
 	}
 }
 
-// dummyPasswordHash 启动时预生成的 bcrypt 假哈希（明文内容无关紧要，任何比较必然失败，
-// 计算成本与真实密码一致）。用户不存在时用它执行等价开销的假密码比较，防止通过响应时间差枚举用户名
+// dummyPasswordHash 是启动时预生成的 bcrypt 假哈希。
+// 用户不存在时也执行同等开销的比较，比较后仍拒绝不存在的账号。
 var dummyPasswordHash, _ = passwordhelper.HashPassword("go-admin-dummy-password")
 
 // Login 用户登录
+// 修改时间：2026-12-11 14:31 +08:00
 // @Summary 用户登录
 // @Description 用户登录获取访问令牌
 // @Tags 认证
@@ -77,59 +81,66 @@ func (ac *AuthController) Login(c *gin.Context) {
 	loginLockExpire := sysConfig.GetInt(sysconfighelper.CodeLoginLockExpire)
 	loginLockDuration := sysConfig.GetInt(sysconfighelper.CodeLoginLockDuration)
 
-	// 失败计数与锁定键按"用户名+IP"组合：既能拦截同一来源爆破，
-	// 又避免攻击者仅凭用户名远程锁死任意真实账号（登录 DoS）
-	lockKey := "account_locked:" + req.Username + ":" + c.ClientIP()
-	failCountKey := "login_fail_count:" + req.Username + ":" + c.ClientIP()
+	// 已知账号以 ID 区分，按来源计数，同时识别升级前尚未到期的记录。
+	clientIP := c.ClientIP()
+	lockKey, failCountKey := loginlockhelper.SourceKeys(user.ID, req.Username, clientIP)
+	legacyLockKey, legacyFailCountKey := loginlockhelper.SourceKeys(0, req.Username, clientIP)
 
 	// 如果启用了登录锁定功能
 	if loginLockThreshold > 0 {
 		// 检查账户是否被锁定
 		// 缓存故障时记日志并放行（fail-open）：锁定是辅助安全措施，不可用时不应阻断全部登录
-		locked, lockCheckErr := app.Cache.Exists(context.Background(), lockKey)
+		locked, lockCheckErr := app.Cache.Exists(context.Background(), lockKey, legacyLockKey)
 		if lockCheckErr != nil {
 			app.ZapLog.Error("查询账户锁定状态失败", zap.String("username", req.Username), zap.Error(lockCheckErr))
 		} else if locked > 0 {
 			ac.FailAndAbort(c, "失败次数过多，账户已被锁定，请稍后再试", nil)
 			return
 		}
+	}
 
-		// 验证密码
-		if err = passwordhelper.ComparePassword(user.Password, req.Password); err != nil {
-			// 密码错误，原子自增失败计数（INCR + 首次自增时设置 TTL，固定窗口语义），
-			// 消除原"Incr 后仅首次补 Expire"两步非原子导致的计数键永不过期问题
-			failCount, incrErr := app.Cache.IncrWithExpire(context.Background(), failCountKey, time.Duration(loginLockExpire)*time.Second)
-			if incrErr != nil {
-				// 缓存故障时记日志并放行（fail-open），此时无法给出剩余次数提示
-				app.ZapLog.Error("记录登录失败计数失败", zap.String("username", req.Username), zap.Error(incrErr))
-				ac.FailAndAbort(c, "用户名或密码错误", nil)
-				return
-			}
-
-			// 检查是否达到锁定阈值
-			if failCount >= int64(loginLockThreshold) {
-				// 锁定
-				if lockErr := app.Cache.Set(context.Background(), lockKey, "1", time.Duration(loginLockDuration)*time.Second); lockErr != nil {
-					app.ZapLog.Error("写入账户锁定标记失败", zap.String("username", req.Username), zap.Error(lockErr))
-				}
-				ac.FailAndAbort(c, "失败次数过多，账户已被锁定，请稍后再试", nil)
-				return
-			}
-
-			// 返回统一消息（不区分用户不存在/密码错误），并提示剩余尝试次数
-			ac.FailAndAbort(c, fmt.Sprintf("用户名或密码错误（剩余尝试次数: %d次）", int64(loginLockThreshold)-failCount), nil)
-			return
-		}
-
-		// 密码正确，清除失败次数（失败仅记日志：残留计数会在 loginLockExpire 后自动过期）
-		if delErr := app.Cache.Del(context.Background(), failCountKey); delErr != nil {
-			app.ZapLog.Error("清除登录失败计数失败", zap.String("username", req.Username), zap.Error(delErr))
-		}
+	var failure string
+	if passwordhelper.ComparePassword(user.Password, req.Password) != nil || user.IsEmpty() {
+		failure = "用户名或密码错误"
 	} else {
-		// 未启用登录锁定功能
-		// 验证密码
-		if err = passwordhelper.ComparePassword(user.Password, req.Password); err != nil {
-			ac.FailAndAbort(c, "用户名或密码错误", err)
+		googleErr := service.VerifyUserGoogleLogin(c.Request.Context(), user.ID, req.GoogleCode)
+		switch {
+		case errors.Is(googleErr, service.ErrGoogleCodeInvalid):
+			failure = googleErr.Error()
+		case errors.Is(googleErr, service.ErrGoogleNotBound):
+			ac.FailAndAbort(c, googleErr.Error(), nil)
+		case googleErr != nil:
+			ac.FailAndAbort(c, "校验谷歌验证码失败", googleErr)
+		}
+	}
+
+	if failure != "" && loginLockThreshold > 0 {
+		// 密码和谷歌验证码共用登录失败计数，首次失败时原子设置过期时间。
+		if failCountKey != legacyFailCountKey {
+			if legacyCount, err := app.Cache.GetInt(context.Background(), legacyFailCountKey); err == nil && legacyCount > 0 {
+				failCountKey = legacyFailCountKey
+			}
+		}
+		failCount, incrErr := app.Cache.IncrWithExpire(context.Background(), failCountKey, time.Duration(loginLockExpire)*time.Second)
+		if incrErr != nil {
+			app.ZapLog.Error("记录登录失败计数失败", zap.String("username", req.Username), zap.Error(incrErr))
+		} else if failCount >= int64(loginLockThreshold) {
+			if lockErr := app.Cache.Set(context.Background(), lockKey, "1", time.Duration(loginLockDuration)*time.Second); lockErr != nil {
+				app.ZapLog.Error("写入账户锁定标记失败", zap.String("username", req.Username), zap.Error(lockErr))
+			}
+			ac.FailAndAbort(c, "失败次数过多，账户已被锁定，请稍后再试", nil)
+		} else {
+			failure = fmt.Sprintf("%s（剩余尝试次数: %d次）", failure, int64(loginLockThreshold)-failCount)
+		}
+	}
+	if failure != "" {
+		ac.FailAndAbort(c, failure, nil)
+	}
+
+	if loginLockThreshold > 0 {
+		// 所有启用的登录凭证均通过后清除失败次数。
+		if delErr := app.Cache.Del(context.Background(), failCountKey, legacyFailCountKey); delErr != nil {
+			app.ZapLog.Error("清除登录失败计数失败", zap.String("username", req.Username), zap.Error(delErr))
 		}
 	}
 

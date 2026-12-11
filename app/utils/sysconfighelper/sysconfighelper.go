@@ -34,6 +34,7 @@ const (
 	CodeRequireSpecialChar = "safe.requirespecialchar"
 	CodeCaptchaOpen        = "captcha.open"
 	CodeCaptchaLength      = "captcha.length"
+	CodeGoogleCaptchaOpen  = "captcha.googleopen"
 )
 
 // 配置项类型
@@ -67,6 +68,7 @@ var items = []configItem{
 	{CodeRequireSpecialChar, typeBool, "密码是否必须包含特殊字符"},
 	{CodeCaptchaOpen, typeBool, "是否开启验证码功能"},
 	{CodeCaptchaLength, typeInt, "验证码字符长度"},
+	{CodeGoogleCaptchaOpen, typeBool, "后台登录是否开启谷歌验证码"},
 }
 
 // SysConfigHelper 系统配置助手（进程内单例，内存缓存）

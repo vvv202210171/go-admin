@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"go-admin/app/global/app"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 )
 
 // redisHelper Redis助手实现
+// 补注时间：2026-12-11 14:31 +08:00
 type redisHelper struct {
 	client *redis.Client
 	ctx    context.Context
@@ -60,6 +62,18 @@ func (r *redisHelper) Del(ctx context.Context, keys ...string) error {
 // Exists 检查键是否存在
 func (r *redisHelper) Exists(ctx context.Context, keys ...string) (int64, error) {
 	return r.client.Exists(ctx, keys...).Result()
+}
+
+// KeysWithPrefix 分批扫描指定字面前缀下的键，不加载缓存值。
+// 创建时间：2026-12-11 14:31 +08:00
+func (r *redisHelper) KeysWithPrefix(ctx context.Context, prefix string) ([]string, error) {
+	pattern := strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`, `]`, `\]`).Replace(prefix) + "*"
+	iterator := r.client.Scan(ctx, 0, pattern, 100).Iterator()
+	var keys []string
+	for iterator.Next(ctx) {
+		keys = append(keys, iterator.Val())
+	}
+	return keys, iterator.Err()
 }
 
 // Expire 设置键的过期时间

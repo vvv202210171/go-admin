@@ -114,6 +114,7 @@ type operationLogData struct {
 
 // collectOperationLogData 同步采集记录操作日志所需的全部数据。
 // 必须在启动异步落库 goroutine 之前调用。
+// 修改时间：2026-12-11 14:02 +08:00
 func collectOperationLogData(c *gin.Context, writer *responseWriter, startTime time.Time, requestBody []byte) operationLogData {
 	data := operationLogData{
 		StartTime:     startTime,
@@ -152,6 +153,21 @@ func collectOperationLogData(c *gin.Context, writer *responseWriter, startTime t
 	// 错误信息
 	ctxErr, _ := c.Get("error")
 	data.ErrorMessage = getErrorMessage(data.StatusCode, ctxErr, data.ResponseBody)
+	if data.Path == "/api/users/googleQRCodes" {
+		data.ResponseBody = nil
+	}
+	if data.Path == "/api/login" || data.Path == "/api/users/bindGoogle" {
+		// 登录和绑定只保留可用于审计的标识字段，避免记录密码、验证码或扫码密钥。
+		var identifiers struct {
+			Username   string `json:"username,omitempty"`
+			TenantCode string `json:"tenantCode,omitempty"`
+			ID         uint   `json:"id,omitempty"`
+		}
+		data.RequestBody, data.ResponseBody = nil, nil
+		if json.Unmarshal(requestBody, &identifiers) == nil {
+			data.RequestBody, _ = json.Marshal(identifiers)
+		}
+	}
 
 	return data
 }

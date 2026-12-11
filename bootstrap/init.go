@@ -32,6 +32,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// init 初始化后台服务、数据库及账号验证器存储。
+// 修改时间：2026-12-11 13:39 +08:00
 func init() {
 	// 检查必要的文件夹是否存在，且加载配置文件
 	checkRequiredFoldersAndConfig()
@@ -48,6 +50,9 @@ func init() {
 
 	// 初始化系统配置（自动建表播种 sys_config 并加载缓存，须在数据库就绪后、业务消费前）
 	initSysConfig()
+	if err := models.EnsureUserGoogleCredentials(context.Background()); err != nil {
+		log.Fatalf("初始化账号谷歌验证器失败: %v", err)
+	}
 	if err := models.EnsureMerchants(context.Background()); err != nil {
 		log.Fatal("初始化商户设置失败: " + err.Error())
 	}
